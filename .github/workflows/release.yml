@@ -1,0 +1,38 @@
+name: Release Nightwave
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build the standalone Windows app
+        shell: pwsh
+        run: |
+          dotnet publish src/Nightwave.csproj -c Release -o publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Test-Path publish/Nightwave.exe -PathType Leaf)) {
+            throw 'Nightwave.exe is missing'
+          }
+
+      - name: Publish the GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create $env:TAG publish/Nightwave.exe --verify-tag --title "Nightwave $env:TAG" --notes "Download Nightwave.exe and run it with Spotify and Discord desktop open on 64-bit Windows. .NET is included. See the README for setup and known quirks."
